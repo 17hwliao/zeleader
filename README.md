@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.2.1" src="https://img.shields.io/badge/version-1.2.1-111111?style=flat-square" />
+  <img alt="Version 1.2.2" src="https://img.shields.io/badge/version-1.2.2-111111?style=flat-square" />
   <img alt="Python 3.10 or newer" src="https://img.shields.io/badge/python-3.10%2B-555555?style=flat-square" />
   <img alt="Python standard library" src="https://img.shields.io/badge/runtime-standard_library-777777?style=flat-square" />
 </p>

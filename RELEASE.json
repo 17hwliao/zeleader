@@ -1,9 +1,9 @@
 {
   "name": "stage-pilot",
   "display_name": "阶段领航 / Stage Pilot",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "sole_author": "17hwliao",
-  "released": "2026-10-26",
+  "released": "2026-11-14",
   "runtime_dependencies": [
     "Python >= 3.10 standard library"
   ],
@@ -12,9 +12,9 @@
   "files_sha256": {
     ".gitattributes": "d60f352d0db1404c70afb4bb8b2ca3fd1c610572aa40720e8a0b7baa7885418c",
     ".gitignore": "5416f5fedd9e36449fdf2312d22bc846a9ba8f1d562d6107603ee91b244db8d7",
-    "AUTHOR.md": "eafaecdfa80a60824693a014ddd21430bef7a37a2304502c60da3c103d9d1f7c",
-    "README.md": "5a58825e42325f4a879e61b2e1495ac809b6d30d99cd2352747097ad4ba8d4a4",
-    "SKILL.md": "eb4011aaccfc88d1255443984047292e5a3abdedf02b7bd0a1760fcd830ef169",
+    "AUTHOR.md": "2a21faa6daa78c38f8d12b54bf7f56ccca666a1bcbf25d07fff7e95cd67ea883",
+    "README.md": "31417d327e9b0095e59744db9297dee4efb2ffbd2b7fb9fcdd034babdc0413aa",
+    "SKILL.md": "f59da45cf639797a37770fe00f3c4636f61df3a34deb96ba5639c09c51c85db8",
     "agents/openai.yaml": "829966f2b04577c7b8cdcf2ad396076409357bca63c5a2ad57892fa7a3939d13",
     "assets/handoff-template.md": "1aedb6907c4fd1ea56e0458a6c7038595f431dbe6631dbee8a7a27de93443fd0",
     "assets/logo.svg": "af2c9a8720155a753e8aba26469638d9766dc0d7f0cf8155c6b9201df41a17c9",
@@ -24,9 +24,10 @@
     "references/extensions.md": "fb2d8a779ff1adeabe4c3d8dc101c69e2680506376d95e2cf5c2dc016c021661",
     "references/handoff.md": "4ca2d64a395314716919afb6efdb842f7344e636b48e80c57ba09b348a199a9d",
     "references/next-steps.md": "3f376549eb7f98621c88737d30539dfb76ffd82cc3ce4b383a2bf7710ee7989b",
-    "references/review-followup.md": "7fc3ffb8eb77e46061333ce05add31088941271596310f213effc9be61de71d2",
+    "references/review-followup.md": "7ac301ec94dd171d7813491b66f734641041903e8c1fc4d36c46cb79c9bdf06f",
     "references/review-full.md": "4dcfee16aba12fa123d552585eb90744a47db40e173a8c2c51f22045cc32841b",
-    "references/review.md": "f7bdee20c1211a637aeb17d0a978232b1b08211f2b6d8f322d6836d96e9fec1a",
+    "references/review.md": "15115e9e01b0014c7a8e6fe9fa34407400cde2309851cb3c37c0238f2da9ad3b",
+    "references/risk-checks.md": "1569c965bc1cf777ba116b15ce95e89bd168de696e6684fa338479ea3d83e193",
     "references/stage-state.md": "bea746043952bb9753835f11652d2e85566dcd7fa8d8b1d23083bf791f123ae1",
     "scripts/compaction_reminder.py": "2c7ace927fab2fe7b26b8a0350435068418a0e24c1dc65cf663dffcb58fc8020",
     "scripts/handoff_check.py": "38cd8f81d5193decf96b53ecb08eb061538475295b70587fbc7ecc3bddf474e5",

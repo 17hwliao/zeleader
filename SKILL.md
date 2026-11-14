@@ -3,7 +3,7 @@ name: stage-pilot
 description: 被动跟随多步骤开发与主要阶段，复用验收范围，结束时一次选择继续、Review或交接。普通Review限本阶段，全量Review需明确要求，修复后定向复核。纯问答、小修及讨论本Skill不建立阶段；支持显式保存、恢复与审查。
 metadata:
   author: "17hwliao"
-  version: "1.2.1"
+  version: "1.2.2"
 ---
 
 # 阶段领航 / Stage Pilot

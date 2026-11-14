@@ -4,9 +4,9 @@
 | :--- | :--- |
 | Project | Stage Pilot |
 | Skill name | stage-pilot |
-| Version | 1.2.1 |
+| Version | 1.2.2 |
 | Author | 17hwliao |
-| Source updated | 2026-10-26 |
+| Source updated | 2026-11-14 |
 
 The workflow documents, scripts, templates, tests, and visual identity in this version are authored by 17hwliao with AI assistance.
 
