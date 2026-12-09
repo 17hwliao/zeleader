@@ -1,18 +1,18 @@
 <p align="center">
-  <img src="assets/logo.svg" width="88" height="88" alt="Stage Pilot logo" />
+  <img src="assets/logo.svg" width="88" height="88" alt="Zeleader logo" />
 </p>
 
-<h1 align="center">Stage Pilot</h1>
+<h1 align="center">Zeleader</h1>
 
 <p align="center"><strong>Clear stages. Focused reviews. Reliable handoffs.</strong></p>
 
 <p align="center">
   A compact workflow skill for Codex.<br />
-  Define the scope, finish the stage, and choose the next step.
+  Define the scope, finish authorized work, and decide only when needed.
 </p>
 
 <p align="center">
-  <img alt="Version 1.2.2" src="https://img.shields.io/badge/version-1.2.2-111111?style=flat-square" />
+<img alt="Version 1.4.0" src="https://img.shields.io/badge/version-1.4.0-111111?style=flat-square" />
   <img alt="Python 3.10 or newer" src="https://img.shields.io/badge/python-3.10%2B-555555?style=flat-square" />
   <img alt="Python standard library" src="https://img.shields.io/badge/runtime-standard_library-777777?style=flat-square" />
 </p>
@@ -26,7 +26,7 @@
 
 ---
 
-Stage Pilot keeps multi-step development grounded in an agreed acceptance scope. It stays quiet during implementation, offers one decision when a major stage is complete, and preserves the context needed to continue.
+Zeleader keeps multi-step development grounded in an agreed acceptance scope. It treats one authorized request as a continuous work package, asks for a decision only when needed, and preserves the context needed to continue.
 
 | Define | Review | Continue |
 | :--- | :--- | :--- |
@@ -37,7 +37,7 @@ Stage Pilot keeps multi-step development grounded in an agreed acceptance scope.
 Place the repository contents in your personal skill directory:
 
 ```text
-<CODEX_HOME>/skills/stage-pilot/
+<CODEX_HOME>/skills/zeleader/
 ├── SKILL.md
 ├── agents/
 ├── assets/
@@ -52,23 +52,22 @@ When `CODEX_HOME` is unset, use `~/.codex`. Open a new chat if the skill list ha
 Then describe the work naturally:
 
 ```text
-Build the version-checking module. For this stage, support checking for
-updates, downloading the package, and reporting download failures.
+Build the update flow. For this task, support checking for updates,
+downloading the package, and reporting download failures.
 ```
 
-You can also invoke `$stage-pilot` explicitly. Implicit invocation is enabled, but selection depends on the host and model; it is not a guaranteed background service.
+You can also invoke `$zeleader` explicitly. Implicit invocation is enabled, but selection depends on the host and model; it is not a guaranteed background service.
 
-### One stage, one decision
+### One work package, continuous execution
 
 ```text
-Agree scope → Implement → Check acceptance → Choose the next step
-                                              ├─ Continue
-                                              ├─ Review
-                                              ├─ Handoff
-                                              └─ Review, then hand off
+Agree scope → Complete authorized work → Verify acceptance → Decide only when needed
+                                                              ├─ Review
+                                                              ├─ Handoff
+                                                              └─ Review, then hand off
 ```
 
-Existing requirements are reused. Missing acceptance details are clarified only when they matter. Questions, small fixes, and discussion of the skill itself do not create development stages. A handoff is offered only when there is more work and a concrete benefit to changing chats.
+Existing requirements are reused. Missing acceptance details are clarified only when they matter. Configuration, implementation, tests, and supporting documentation remain part of the same deliverable. Questions, small fixes, and discussion of the skill itself do not create development stages. A handoff is offered only when there is more work and a concrete benefit to changing chats.
 
 ## Review with context
 
@@ -78,6 +77,8 @@ Two review scopes share one process:
 | :--- | :--- | :--- |
 | **Stage review** · default | Current-stage changes, relevant callers, shared contracts, and affected boundaries. | “Review this stage.” |
 | **Full-project review** · explicit | Major entry points, module relationships, data flow, shared state, conflicting features, and code defects. | “Run a full-project review.” |
+
+When GitHub Review, Copilot, or PR review comments are supplied, the review snapshots feedback from the current PR/head, checks every claim against the current code, and merges duplicate root causes into one finding list. Only confirmed, repeated, or generalizable missed checks are considered for later Review Skill updates. Project-specific review text is not copied into the Skill.
 
 The initial assessment follows six steps:
 
@@ -138,9 +139,9 @@ Direct reviews and later verification requests use stable request identities. La
 
 The skill works without hooks. For event tracking and prompt-delivery checks, adapt the [hook configuration template](hooks/codex-hooks.example.json) to your machine and use the host's normal trust flow.
 
-The configured events are `SessionStart`, `UserPromptSubmit`, automatic `PostCompact`, and `Stop`. Normal events process short local JSON. Automatic compactions are counted, but the count does not estimate context usage or trigger a handoff. `Stop` can request one continuation only for a valid, pending stage prompt that was omitted.
+The configured events are `SessionStart`, `UserPromptSubmit`, automatic `PostCompact`, and `Stop`. Normal events process short local JSON. Automatic compactions are counted, but the count does not estimate context usage or trigger a handoff. `Stop` records whether an expected prompt is visible without blocking completion or adding another model turn.
 
-Legacy installations may keep the `project-handoff` forwarding entry and state directory. New installations can point the template directly at this skill. Keep backup skill folders outside the discovery directory.
+State is stored under `<CODEX_HOME>/state/zeleader`. Keep backup skill folders outside the discovery directory.
 
 ## Validation
 
@@ -150,10 +151,36 @@ The helper scripts use **Python 3.10+ and the standard library**. Run the tests 
 python -B -X utf8 -m unittest discover -s tests -v
 ```
 
-The suite covers stage transitions, scope amendments, authorization boundaries, review requests, stale-result protection, prompt deduplication, handoff sequencing, and selected-record validation. `RELEASE.json` records resource hashes for source-integrity checks; it does not create a GitHub Release.
+The suite covers stage transitions, scope amendments, authorization boundaries, review requests, stale-result protection, advisory prompt delivery, handoff sequencing, and selected-record validation. `RELEASE.json` records resource hashes for source-integrity checks; it does not create a GitHub Release.
 
 Passing these checks does not establish host-level skill discovery, real lifecycle delivery, or a successful cross-chat handoff. Coverage gaps remain explicit. Credential matching is limited to common patterns and does not replace a content review.
 
 ---
 
 Created by **[17hwliao](https://github.com/17hwliao)**. See [authorship](AUTHOR.md) and [design references](references/design.md).
+
+Zeleader 1.4.0 由 `stage-pilot` 更名而来；调用名现为 `$zeleader`。
+
+## Multi-host installation and state
+
+Copy the repository contents (excluding `.git`) into the skill folder below.
+Use an independent copy for each host; do not share a Codex Junction with another host.
+
+| Host | Skill folder | Default state folder |
+| --- | --- | --- |
+| Codex | `~/.codex/skills/zeleader` | `~/.codex/state/zeleader` |
+| Antigravity | `~/.gemini/config/skills/zeleader` | `~/.gemini/config/state/zeleader` |
+| Claude | `~/.claude/skills/zeleader` | `~/.claude/state/zeleader` |
+
+The source defaults to Codex. For an Antigravity or Claude copy, change the
+`Path.home() / ".codex"` default in `scripts/stage_gate.py` to the host root
+shown above, or set `ZELEADER_HOME` to the desired state directory.
+`--state-dir` takes precedence over `ZELEADER_HOME`, then the legacy
+`STAGE_PILOT_HOME`, then the host default. `compaction_reminder.py` uses the same parser.
+Only Codex uses the provided Codex Hook template; other hosts must use their own
+supported event adapters or invoke the CLI explicitly. Copying a skill does not register hooks.
+Keep existing `state/stage-pilot` data when migrating; copy it to `state/zeleader`
+before switching commands, and retain the original if a directory link uses it.
+The `light-code-review` skill should be installed alongside `zeleader`.
+
+License: GPL-3.0-only; see [LICENSE](LICENSE).

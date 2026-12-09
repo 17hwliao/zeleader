@@ -267,7 +267,7 @@ def mutate(state, action, data, turn):
                   f"{description} {review_note}请选择：{options}。")
         offer = hashlib.sha256((state["session_id"] + ":" + phase["key"]).encode()).hexdigest()[:24]
         phase.update(status="awaiting_choice", offer_id=offer, choices=choices, offer_issued=True,
-                     notice=notice, offer_turn=turn, delivered=False, retry_used=False)
+                     notice=notice, offer_turn=turn, delivered=False)
         return {"eligible": True, "offer_id": offer, "notice": notice,
                 "auto_compactions": state["auto_count"]}
     if action == "choose":
@@ -376,18 +376,16 @@ def hook(state, event):
             return {}
         if final_contains_notice(event.get("last_assistant_message"), phase["notice"]):
             phase["delivered"] = True
+            phase["delivery_unknown"] = False
             gate["notice_count"] += 1
             return {}
-        if not phase["retry_used"] and not event.get("stop_hook_active"):
-            phase["retry_used"] = True
-            return {"decision": "block", "reason": "本阶段提示漏出最终答复。仅补上独立段落，不重做任务、不审查、不保存、不新建：" + phase["notice"]}
         phase["delivery_unknown"] = True
         return {}
     restore = gate.get("restore_pending") or (name == "SessionStart" and event.get("source") in {"resume", "compact"})
     gate["restore_pending"] = False
     if not restore or not phase or phase["status"] in TERMINAL or state.get("muted"):
         return {}
-    context = (f"stage-pilot：阶段={phase['key']}，状态={phase['status']}，真实自动压缩={state['auto_count']}次。"
+    context = (f"zeleader：阶段={phase['key']}，状态={phase['status']}，真实自动压缩={state['auto_count']}次。"
                "必要时仅读阶段状态；按既定最低标准推进，次数不触发提示。同阶段不重复询问，Review/交接须用户明确选择。")
     return {"hookSpecificOutput": {"hookEventName": name, "additionalContext": context}}
 
@@ -426,9 +424,15 @@ def process(event, root, action="hook", data=None, full=False):
         return result
 
 
+def default_state_dir():
+    """Explicit CLI overrides ZELEADER_HOME, legacy STAGE_PILOT_HOME, host default."""
+    value = os.environ.get("ZELEADER_HOME") or os.environ.get("STAGE_PILOT_HOME")
+    return Path(value).expanduser() if value else Path.home() / ".codex" / "state" / "zeleader"
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--state-dir", type=Path, required=True)
+    parser.add_argument("--state-dir", type=Path, default=default_state_dir())
     parser.add_argument("--session-id", default=os.environ.get("CODEX_THREAD_ID"))
     parser.add_argument("--turn-id")
     parser.add_argument("--action", default="hook")
@@ -445,7 +449,7 @@ def main():
         print(json.dumps(result, ensure_ascii=False))
     except (ValueError, OSError, TimeoutError, TypeError, KeyError) as exc:
         if args.action == "hook":
-            print(json.dumps({"systemMessage": "stage-pilot 状态核验失败，原记录保留：" + str(exc)[:160]}, ensure_ascii=False))
+            print(json.dumps({"systemMessage": "zeleader 状态核验失败，原记录保留：" + str(exc)[:160]}, ensure_ascii=False))
         else:
             print(json.dumps({"error": str(exc)}, ensure_ascii=False))
             return 1

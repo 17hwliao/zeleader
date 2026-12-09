@@ -186,7 +186,7 @@ class StageWorkflow(unittest.TestCase):
         self.assertFalse(self.finish()["eligible"])
         self.assertEqual(self.action("status")["auto_compactions"], 1)
 
-    def test_mute_pending_offer_stops_retry_and_allows_next_phase(self):
+    def test_mute_pending_offer_stops_prompt_and_allows_next_phase(self):
         self.plan()
         result = self.finish()
         self.action("mute", human_confirmed=True, approval_note="用户关闭本聊天提醒")
@@ -198,7 +198,7 @@ class StageWorkflow(unittest.TestCase):
         self.assertEqual(self.hook("Stop", last_assistant_message="已恢复"), {})
         self.assertTrue(self.plan("module-b")["registered"])
 
-    def test_legacy_muted_pending_offer_does_not_retry(self):
+    def test_legacy_muted_pending_offer_does_not_prompt(self):
         self.plan()
         self.finish()
         path = gate.state_path(self.states, "session-a")
@@ -331,14 +331,18 @@ class StageWorkflow(unittest.TestCase):
                             human_confirmed=True, approval_note="用户变更范围")
             self.assertEqual(path.read_bytes(), original)
 
-    def test_stop_receipt_excludes_examples_and_retries_once(self):
+    def test_stop_receipt_is_advisory_and_never_blocks(self):
         self.plan()
         result = self.finish()
-        self.assertEqual(self.hook("Stop", last_assistant_message="```\n" + result["notice"] + "\n```")["decision"], "block")
+        self.assertEqual(self.hook("Stop", last_assistant_message="```\n" + result["notice"] + "\n```"), {})
         self.assertEqual(self.hook("Stop", last_assistant_message="> " + result["notice"], stop_hook_active=True), {})
         self.assertEqual(self.action("status")["notice_count"], 0)
+        phase = gate.process(self.event, self.states, "status", full=True)["phase_gate"]["phases"]["module-a"]
+        self.assertTrue(phase["delivery_unknown"])
         self.assertEqual(self.hook("Stop", last_assistant_message="完成结果。\n\n" + result["notice"]), {})
         self.assertEqual(self.action("status")["notice_count"], 1)
+        phase = gate.process(self.event, self.states, "status", full=True)["phase_gate"]["phases"]["module-a"]
+        self.assertFalse(phase["delivery_unknown"])
         self.hook("Stop", last_assistant_message=result["notice"])
         self.assertEqual(self.action("status")["notice_count"], 1)
 

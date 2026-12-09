@@ -2,11 +2,11 @@
 
 | | |
 | :--- | :--- |
-| Project | Stage Pilot |
-| Skill name | stage-pilot |
-| Version | 1.2.2 |
+| Project | Zeleader |
+| Skill name | zeleader |
+| Version | 1.4.0 |
 | Author | 17hwliao |
-| Source updated | 2026-11-14 |
+| Source updated | 2026-12-02 |
 
 The workflow documents, scripts, templates, tests, and visual identity in this version are authored by 17hwliao with AI assistance.
 

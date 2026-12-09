@@ -6,8 +6,8 @@
           {
             "type": "command",
             "additionalContextLimit": 1000,
-            "command": "\"<PYTHON_EXE>\" -X utf8 \"<SKILL_DIRECTORY>/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/project-handoff\"",
-            "commandWindows": "& \"<PYTHON_EXE>\" -X utf8 \"<SKILL_DIRECTORY>/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/project-handoff\"",
+            "command": "\"<PYTHON_EXE>\" -X utf8 \"<CODEX_HOME>/skills/zeleader/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/zeleader\"",
+            "commandWindows": "& \"<PYTHON_EXE>\" -X utf8 \"<CODEX_HOME>/skills/zeleader/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/zeleader\"",
             "timeout": 5
           }
         ],
@@ -20,8 +20,8 @@
           {
             "type": "command",
             "additionalContextLimit": 1000,
-            "command": "\"<PYTHON_EXE>\" -X utf8 \"<SKILL_DIRECTORY>/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/project-handoff\"",
-            "commandWindows": "& \"<PYTHON_EXE>\" -X utf8 \"<SKILL_DIRECTORY>/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/project-handoff\"",
+            "command": "\"<PYTHON_EXE>\" -X utf8 \"<CODEX_HOME>/skills/zeleader/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/zeleader\"",
+            "commandWindows": "& \"<PYTHON_EXE>\" -X utf8 \"<CODEX_HOME>/skills/zeleader/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/zeleader\"",
             "timeout": 5
           }
         ]
@@ -32,8 +32,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"<PYTHON_EXE>\" -X utf8 \"<SKILL_DIRECTORY>/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/project-handoff\"",
-            "commandWindows": "& \"<PYTHON_EXE>\" -X utf8 \"<SKILL_DIRECTORY>/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/project-handoff\"",
+            "command": "\"<PYTHON_EXE>\" -X utf8 \"<CODEX_HOME>/skills/zeleader/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/zeleader\"",
+            "commandWindows": "& \"<PYTHON_EXE>\" -X utf8 \"<CODEX_HOME>/skills/zeleader/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/zeleader\"",
             "timeout": 5
           }
         ],
@@ -45,13 +45,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"<PYTHON_EXE>\" -X utf8 \"<SKILL_DIRECTORY>/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/project-handoff\"",
-            "commandWindows": "& \"<PYTHON_EXE>\" -X utf8 \"<SKILL_DIRECTORY>/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/project-handoff\"",
+            "command": "\"<PYTHON_EXE>\" -X utf8 \"<CODEX_HOME>/skills/zeleader/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/zeleader\"",
+            "commandWindows": "& \"<PYTHON_EXE>\" -X utf8 \"<CODEX_HOME>/skills/zeleader/scripts/compaction_reminder.py\" --state-dir \"<CODEX_HOME>/state/zeleader\"",
             "timeout": 5
           }
         ]
       }
     ]
   },
-  "description": "stage-pilot: 主要阶段完成后一次选择；压缩只计数；未展示提示最多补漏一次"
+  "description": "zeleader: 连续完成已授权工作；压缩只计数；Stop 仅非阻断式记录提示是否可见"
 }

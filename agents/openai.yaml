@@ -1,8 +1,8 @@
 interface:
-  display_name: "阶段领航 · Stage Pilot"
+  display_name: "阶段领航 · Zeleader"
   icon_small: "./assets/logo.svg"
   icon_large: "./assets/logo.svg"
-  short_description: "被动跟随开发阶段，按需阶段或全量Review，修复后定向复核问题与风险"
-  default_prompt: "使用 $stage-pilot 跟随项目阶段，获准后按阶段或明确的全量范围Review，修复并定向复核。"
+  short_description: "连续完成已授权开发工作，必要时再选择后续、Review或交接"
+  default_prompt: "使用 $zeleader 连续完成当前已授权工作，必要时再选择后续、Review或交接。"
 policy:
   allow_implicit_invocation: true
