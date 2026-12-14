@@ -183,4 +183,4 @@ Keep existing `state/stage-pilot` data when migrating; copy it to `state/zeleade
 before switching commands, and retain the original if a directory link uses it.
 The `light-code-review` skill should be installed alongside `zeleader`.
 
-License: GPL-3.0-only; see [LICENSE](LICENSE).
+Licensed under the [Apache License 2.0](LICENSE) (Apache-2.0).
