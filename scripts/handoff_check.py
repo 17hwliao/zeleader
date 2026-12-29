@@ -22,7 +22,7 @@ def credential_labels(content):
     if re.search(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----", content):
         labels.add("private key")
     assignment = re.compile(
-        r'''["']?\b(api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd)\b["']?\s*[:=]\s*([^\n]+)''',
+        r'''["']?\b(api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd)\b["']?[ \t]*[:=][ \t]*(?=([^\n]+))''',
         re.I)
     for match in assignment.finditer(content):
         raw = match.group(2).strip().rstrip(",;")
@@ -35,8 +35,18 @@ def credential_labels(content):
             continue
         if re.fullmatch(r"\*+", value) or value.startswith(("${", "$env:", "os.environ", "process.env")):
             continue
+        if (re.search(r"[\u4e00-\u9fff]", value)
+                and "://" not in raw
+                and "-----BEGIN" not in raw
+                and not re.search(r"\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd)\b\s*[:=]", raw, re.I)
+                and not re.search(r"(?:gh[pousr]_|github_pat_|sk-(?:proj-)?)", raw, re.I)
+                and not re.search(r"[A-Za-z0-9_+/=-]{12,}", raw)):
+            continue
         labels.add("credential assignment")
-    if re.search(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,})\b", content):
+    if re.search(
+        r"(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,})(?![A-Za-z0-9_-])",
+        content,
+    ):
         labels.add("token-like literal")
     if re.search(r"\bBearer\s+[A-Za-z0-9_.+/=-]{20,}", content, re.I):
         labels.add("bearer token")
@@ -58,10 +68,11 @@ def git_value(root, *args):
         return None
 
 
-def validate(path, record_id=None, check_git=False):
+def validate(path, record_id=None, check_git=False, check_hashes=None):
     path = Path(path)
     if path.stat().st_size > 262144:
         raise ValueError("handoff carrier too large; use a bounded current-record file")
+    verify_hashes = bool(check_git) if check_hashes is None else bool(check_hashes)
     document = path.read_text(encoding="utf-8-sig")
     matches = list(re.finditer(r"^```handoff-meta\s*\n(.*?)\n```\s*$", document, re.M | re.S))
     records = []
@@ -115,7 +126,7 @@ def validate(path, record_id=None, check_git=False):
             errors.append("missing reference: " + item["path"])
             continue
         verified += 1
-        if check_git and item.get("sha256"):
+        if verify_hashes and item.get("sha256"):
             if reference.stat().st_size > 2097152:
                 warnings.append("fingerprint not verified for large file: " + item["path"])
             elif hashlib.sha256(reference.read_bytes()).hexdigest() != item["sha256"]:
@@ -135,14 +146,20 @@ def validate(path, record_id=None, check_git=False):
             "errors": errors, "warnings": warnings, "semantic_accuracy": "requires_agent_verification"}
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("path", type=Path)
     parser.add_argument("--record-id")
     parser.add_argument("--check-git", action="store_true")
-    args = parser.parse_args()
+    parser.add_argument("--check-hashes", action="store_true")
+    args = parser.parse_args(argv)
     try:
-        result = validate(args.path, args.record_id, args.check_git)
+        result = validate(
+            args.path,
+            args.record_id,
+            check_git=args.check_git,
+            check_hashes=(args.check_hashes or args.check_git),
+        )
         print(json.dumps(result, ensure_ascii=False))
         return 0 if result["valid"] else 1
     except (OSError, ValueError, TypeError) as exc:

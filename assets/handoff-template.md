@@ -7,6 +7,7 @@
   "id": "[待填写: 本次唯一交接编号]",
   "project_root": "[待填写: 已核实的项目绝对目录]",
   "phase_key": "[待填写: 已约定的稳定阶段标识]",
+  "plan_revision": null,
   "source_session": null,
   "target_thread_id": null,
   "status": "材料已核对",

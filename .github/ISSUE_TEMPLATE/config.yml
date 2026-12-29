@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 文档与常见问题（FAQ）
+    url: https://github.com/17hwliao/zeleader#start
+    about: 查看安装步骤、三端单源同步、CLI 用法与常见问题排查
+  - name: 查看版本发布与变更记录
+    url: https://github.com/17hwliao/zeleader/releases
+    about: 查看已发布版本说明与 SHA-256 校验文件

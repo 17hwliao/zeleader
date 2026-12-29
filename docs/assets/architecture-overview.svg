@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">Zeleader v1.6.1 全链路架构与双层状态机图</title>
+  <desc id="arch-desc">展示 Zeleader v1.6.1 的只读探索、L-1 至 L2 风险分级、乐观锁 Stage Brief、两阶段无锁 Floor/Truth 验证、默认 Settle 交付，以及会话账本与项目级共享账本的双层状态架构。</desc>
+  <defs>
+    <pattern id="dotgrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.4" fill="#CBD5E1"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#1B2230"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#0F766E"/>
+    </marker>
+  </defs>
+
+  <!-- Engineering Zine Light Paper Ground -->
+  <rect x="0" y="0" width="1200" height="620" fill="#EEF1F5"/>
+  <rect x="0" y="0" width="1200" height="620" fill="url(#dotgrid)" opacity="0.65"/>
+  <!-- Top Cobalt Accent Strip -->
+  <rect x="0" y="0" width="1200" height="8" fill="#2563EB"/>
+
+  <!-- Header Banner -->
+  <polygon points="36,24 442,24 430,62 24,62" fill="#1B2230"/>
+  <text x="44" y="49" font-family="Consolas, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF">ZELEADER v1.6.1 · ARCHITECTURE &amp; PIPELINE</text>
+
+  <polygon points="940,24 1172,24 1160,62 928,62" fill="#0F766E" stroke="#1B2230" stroke-width="2"/>
+  <text x="1050" y="48" text-anchor="middle" font-family="Consolas, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">ZERO-DEP · STDLIB ONLY</text>
+
+  <!-- ================= ROW 1: MAIN WORKFLOW STRIP ================= -->
+  <text x="36" y="92" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="15" font-weight="800" fill="#141923">01 · 主开发链路（PLAN → EXECUTE → VERIFY → SETTLE）</text>
+
+  <!-- Step 1: Discovery & Risk Grading -->
+  <g transform="translate(36,106)">
+    <polygon points="10,0 206,0 206,126 196,136 0,136 0,10" fill="#1B2230" transform="translate(5,5)"/>
+    <polygon points="10,0 206,0 206,126 196,136 0,136 0,10" fill="#FFFFFF" stroke="#1B2230" stroke-width="2.5"/>
+    <polygon points="10,0 206,0 206,30 0,30 0,10" fill="#2563EB"/>
+    <text x="14" y="21" font-family="Consolas, Microsoft YaHei, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">1. DISCOVERY &amp; GRADE</text>
+    <text x="14" y="54" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#141923">有界只读探索 + 风险分级</text>
+    <text x="14" y="78" font-family="Consolas, Microsoft YaHei, sans-serif" font-size="12" fill="#475569">L-1 小修跳过 · L0 直推</text>
+    <text x="14" y="98" font-family="Consolas, Microsoft YaHei, sans-serif" font-size="12" fill="#475569">L1 结构化选择 · L2 审批</text>
+    <rect x="14" y="109" width="176" height="18" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.2"/>
+    <text x="102" y="122" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="11" font-weight="700" fill="#1D4ED8">已有任务书直接复用，不重开审批</text>
+  </g>
+
+  <line x1="248" y1="174" x2="274" y2="174" stroke="#1B2230" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Step 2: Stage Brief + CAS -->
+  <g transform="translate(278,106)">
+    <polygon points="10,0 206,0 206,126 196,136 0,136 0,10" fill="#1B2230" transform="translate(5,5)"/>
+    <polygon points="10,0 206,0 206,126 196,136 0,136 0,10" fill="#FFFFFF" stroke="#1B2230" stroke-width="2.5"/>
+    <polygon points="10,0 206,0 206,30 0,30 0,10" fill="#1B2230"/>
+    <text x="14" y="21" font-family="Consolas, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">2. STAGE BRIEF (plan)</text>
+    <text x="14" y="54" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#141923">版本锚定与乐观锁</text>
+    <text x="14" y="78" font-family="Consolas, sans-serif" font-size="12" fill="#475569">plan_revision / plan_hash</text>
+    <text x="14" y="98" font-family="Consolas, sans-serif" font-size="12" fill="#475569">non_goals · contracts · steps</text>
+    <rect x="14" y="109" width="176" height="18" fill="#F1F5F9" stroke="#1B2230" stroke-width="1.2"/>
+    <text x="102" y="122" text-anchor="middle" font-family="Consolas, sans-serif" font-size="11" font-weight="700" fill="#141923">CAS conflict -> exit 3</text>
+  </g>
+
+  <line x1="490" y1="174" x2="516" y2="174" stroke="#1B2230" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Step 3: Execute & Checkpoint -->
+  <g transform="translate(520,106)">
+    <polygon points="10,0 206,0 206,126 196,136 0,136 0,10" fill="#1B2230" transform="translate(5,5)"/>
+    <polygon points="10,0 206,0 206,126 196,136 0,136 0,10" fill="#FFFFFF" stroke="#1B2230" stroke-width="2.5"/>
+    <polygon points="10,0 206,0 206,30 0,30 0,10" fill="#1B2230"/>
+    <text x="14" y="21" font-family="Consolas, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">3. EXECUTE &amp; CHECKPOINT</text>
+    <text x="14" y="54" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#141923">连续推进与恢复节点</text>
+    <text x="14" y="78" font-family="Microsoft YaHei, sans-serif" font-size="12" fill="#475569">关键节点批量 checkpoint</text>
+    <text x="14" y="98" font-family="Microsoft YaHei, sans-serif" font-size="12" fill="#475569">skipped 须附合法原因</text>
+    <rect x="14" y="109" width="176" height="18" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2"/>
+    <text x="102" y="122" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="11" font-weight="700" fill="#92400E">连续同错无新输入 -&gt; blocked</text>
+  </g>
+
+  <line x1="732" y1="174" x2="758" y2="174" stroke="#1B2230" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Step 4: Two-Phase Lock-Free Verify -->
+  <g transform="translate(762,106)">
+    <polygon points="10,0 206,0 206,126 196,136 0,136 0,10" fill="#1B2230" transform="translate(5,5)"/>
+    <polygon points="10,0 206,0 206,126 196,136 0,136 0,10" fill="#FFFFFF" stroke="#1B2230" stroke-width="2.5"/>
+    <polygon points="10,0 206,0 206,30 0,30 0,10" fill="#0F766E"/>
+    <text x="14" y="21" font-family="Consolas, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">4. FLOOR / TRUTH VERIFY</text>
+    <text x="14" y="54" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#141923">两阶段无锁实跑回执</text>
+    <text x="14" y="78" font-family="Consolas, sans-serif" font-size="12" fill="#475569">64KiB SHA-256 --scope</text>
+    <text x="14" y="98" font-family="Microsoft YaHei, sans-serif" font-size="12" fill="#475569">凭据脱敏 · 拦截 0 测试空跑</text>
+    <rect x="14" y="109" width="176" height="18" fill="#ECFDF5" stroke="#0F766E" stroke-width="1.2"/>
+    <text x="102" y="122" text-anchor="middle" font-family="Consolas, sans-serif" font-size="11" font-weight="700" fill="#0F766E">Post-Edit Fail-Closed</text>
+  </g>
+
+  <line x1="974" y1="174" x2="1000" y2="174" stroke="#1B2230" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Step 5: Settle / Review / Handoff -->
+  <g transform="translate(1004,106)">
+    <polygon points="10,0 160,0 160,126 150,136 0,136 0,10" fill="#1B2230" transform="translate(5,5)"/>
+    <polygon points="10,0 160,0 160,126 150,136 0,136 0,10" fill="#FFFFFF" stroke="#1B2230" stroke-width="2.5"/>
+    <polygon points="10,0 160,0 160,30 0,30 0,10" fill="#2563EB"/>
+    <text x="12" y="21" font-family="Consolas, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">5. SETTLE</text>
+    <text x="12" y="54" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#141923">默认闭环交付</text>
+    <text x="12" y="78" font-family="Consolas, sans-serif" font-size="12" fill="#475569">closed (silent)</text>
+    <text x="12" y="98" font-family="Microsoft YaHei, sans-serif" font-size="12" fill="#475569">按需 Review/交接</text>
+    <rect x="12" y="109" width="136" height="18" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.2"/>
+    <text x="80" y="122" text-anchor="middle" font-family="Consolas, sans-serif" font-size="11" font-weight="700" fill="#1D4ED8">auto superseded</text>
+  </g>
+
+  <!-- Vertical Connectors from Main Strip to Dual-Layer Ledgers -->
+  <line x1="380" y1="248" x2="380" y2="294" stroke="#2563EB" stroke-width="2.5" stroke-dasharray="6,4" marker-end="url(#arrow-blue)"/>
+  <line x1="622" y1="248" x2="622" y2="294" stroke="#0F766E" stroke-width="2.5" stroke-dasharray="6,4" marker-end="url(#arrow-teal)"/>
+  <line x1="864" y1="248" x2="864" y2="294" stroke="#0F766E" stroke-width="2.5" stroke-dasharray="6,4" marker-end="url(#arrow-teal)"/>
+
+  <!-- ================= ROW 2: DUAL-LAYER STATE & 3-HOST SINGLE SOURCE ================= -->
+  <text x="36" y="286" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="15" font-weight="800" fill="#141923">02 · 双层状态持久化与三端单源分发（DUAL-LAYER STATE &amp; MULTI-HOST）</text>
+
+  <!-- Panel A: Session Ledger -->
+  <g transform="translate(36,302)">
+    <polygon points="12,0 356,0 356,268 344,280 0,280 0,12" fill="#1B2230" transform="translate(6,6)"/>
+    <polygon points="12,0 356,0 356,268 344,280 0,280 0,12" fill="#FFFFFF" stroke="#1B2230" stroke-width="2.5"/>
+    <polygon points="12,0 356,0 356,36 0,36 0,12" fill="#1B2230"/>
+    <text x="16" y="24" font-family="Consolas, Microsoft YaHei, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">SESSION LEDGER · 会话级账本</text>
+    <text x="16" y="62" font-family="Consolas, sans-serif" font-size="12" font-weight="700" fill="#2563EB">&lt;HOST_ROOT&gt;/state/zeleader/&lt;sid&gt;.json</text>
+    <line x1="16" y1="74" x2="340" y2="74" stroke="#E2E8F0" stroke-width="1.5"/>
+    <text x="16" y="98" font-family="Microsoft YaHei, sans-serif" font-size="13" fill="#141923">• 隔离各宿主会话的 turn_id / auto_count</text>
+    <text x="16" y="124" font-family="Microsoft YaHei, sans-serif" font-size="13" fill="#141923">• 通知去重、muted 本会话静默与单次恢复</text>
+    <text x="16" y="150" font-family="Microsoft YaHei, sans-serif" font-size="13" fill="#141923">• 100% 兼容历史 schema: 1 与 Codex Hook</text>
+    <text x="16" y="176" font-family="Microsoft YaHei, sans-serif" font-size="13" fill="#141923">• 24h 有界自动清理 + --action prune 维护</text>
+    <rect x="16" y="200" width="324" height="62" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+    <text x="28" y="222" font-family="Consolas, sans-serif" font-size="11.5" font-weight="700" fill="#141923">scripts/stage_gate.py</text>
+    <text x="28" y="242" font-family="Consolas, sans-serif" font-size="11" fill="#475569">plan · checkpoint · verify · complete ·</text>
+    <text x="28" y="256" font-family="Consolas, sans-serif" font-size="11" fill="#475569">choose · claim · review-* · handoff-* · prune</text>
+  </g>
+
+  <!-- Panel B: Authoritative Project Ledger -->
+  <g transform="translate(416,302)">
+    <polygon points="12,0 388,0 388,268 376,280 0,280 0,12" fill="#1B2230" transform="translate(6,6)"/>
+    <polygon points="12,0 388,0 388,268 376,280 0,280 0,12" fill="#FFFFFF" stroke="#1B2230" stroke-width="2.5"/>
+    <polygon points="12,0 388,0 388,36 0,36 0,12" fill="#0F766E"/>
+    <text x="16" y="24" font-family="Consolas, Microsoft YaHei, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">PROJECT LEDGER · 权威项目账本</text>
+    <text x="16" y="62" font-family="Consolas, sans-serif" font-size="12" font-weight="700" fill="#0F766E">~/.zeleader/projects/&lt;sha256(root)&gt;.json</text>
+    <line x1="16" y1="74" x2="372" y2="74" stroke="#E2E8F0" stroke-width="1.5"/>
+    <text x="16" y="98" font-family="Microsoft YaHei, sans-serif" font-size="13" fill="#141923">• 与项目 Git 仓库物理隔离，不污染业务提交</text>
+    <text x="16" y="124" font-family="Microsoft YaHei, sans-serif" font-size="13" fill="#141923">• 单调 plan_revision / state_version 防回退</text>
+    <text x="16" y="150" font-family="Microsoft YaHei, sans-serif" font-size="13" fill="#141923">• 禁复活已终结阶段，禁覆盖其他活动阶段</text>
+    <text x="16" y="176" font-family="Microsoft YaHei, sans-serif" font-size="13" fill="#141923">• 一次性 dispatched handoff_id / 人类 claim</text>
+    <rect x="16" y="200" width="356" height="62" fill="#ECFDF5" stroke="#0F766E" stroke-width="1.5"/>
+    <text x="28" y="222" font-family="Consolas, sans-serif" font-size="11.5" font-weight="700" fill="#0F766E">scripts/project_state.py + verification.py</text>
+    <text x="28" y="242" font-family="Consolas, sans-serif" font-size="11" fill="#141923">project-status · preflight ownership ·</text>
+    <text x="28" y="256" font-family="Consolas, sans-serif" font-size="11" fill="#141923">verification_id gate · project-prune</text>
+  </g>
+
+  <!-- Panel C: Single-Source 3-Host Distribution -->
+  <g transform="translate(828,302)">
+    <polygon points="12,0 336,0 336,268 324,280 0,280 0,12" fill="#1B2230" transform="translate(6,6)"/>
+    <polygon points="12,0 336,0 336,268 324,280 0,280 0,12" fill="#FFFFFF" stroke="#1B2230" stroke-width="2.5"/>
+    <polygon points="12,0 336,0 336,36 0,36 0,12" fill="#2563EB"/>
+    <text x="16" y="24" font-family="Consolas, Microsoft YaHei, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">SINGLE-SOURCE · 三端逐字节一致</text>
+    <text x="16" y="62" font-family="Consolas, sans-serif" font-size="12" font-weight="700" fill="#2563EB">scripts/sync_hosts.py + RELEASE.json</text>
+    <line x1="16" y1="74" x2="320" y2="74" stroke="#E2E8F0" stroke-width="1.5"/>
+
+    <!-- Host Cards -->
+    <rect x="16" y="88" width="304" height="38" fill="#F8FAFC" stroke="#1B2230" stroke-width="1.8"/>
+    <rect x="16" y="88" width="8" height="38" fill="#2563EB"/>
+    <text x="34" y="105" font-family="Consolas, sans-serif" font-size="12" font-weight="700" fill="#141923">Codex</text>
+    <text x="34" y="120" font-family="Consolas, sans-serif" font-size="11" fill="#475569">~/.codex/skills/zeleader</text>
+
+    <rect x="16" y="134" width="304" height="38" fill="#F8FAFC" stroke="#1B2230" stroke-width="1.8"/>
+    <rect x="16" y="134" width="8" height="38" fill="#0F766E"/>
+    <text x="34" y="151" font-family="Consolas, sans-serif" font-size="12" font-weight="700" fill="#141923">Antigravity</text>
+    <text x="34" y="166" font-family="Consolas, sans-serif" font-size="11" fill="#475569">~/.gemini/config/skills/zeleader</text>
+
+    <rect x="16" y="180" width="304" height="38" fill="#F8FAFC" stroke="#1B2230" stroke-width="1.8"/>
+    <rect x="16" y="180" width="8" height="38" fill="#1B2230"/>
+    <text x="34" y="197" font-family="Consolas, sans-serif" font-size="12" font-weight="700" fill="#141923">Claude</text>
+    <text x="34" y="212" font-family="Consolas, sans-serif" font-size="11" fill="#475569">~/.claude/skills/zeleader</text>
+
+    <rect x="16" y="228" width="304" height="34" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+    <text x="168" y="249" text-anchor="middle" font-family="Consolas, sans-serif" font-size="11.5" font-weight="700" fill="#1D4ED8">106+ Unit Tests · SHA-256 Parity</text>
+  </g>
+</svg>
