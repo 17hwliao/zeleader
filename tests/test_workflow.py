@@ -1,4 +1,7 @@
 import hashlib
+import os
+import time
+from unittest.mock import patch
 import json
 from pathlib import Path
 import subprocess
@@ -167,7 +170,10 @@ class StageWorkflow(unittest.TestCase):
 
     def test_project_end_and_no_benefit_do_not_offer_handoff(self):
         self.plan()
-        result = self.finish(has_next=False)
+        result = self.action("complete", phase_key="module-a", checks=[
+            {"id": "c1", "status": "met", "evidence": "测试正常路径通过"},
+            {"id": "c2", "status": "met", "evidence": "断网检查结果"}],
+            summary="相关行为验证通过。", safe=True, has_next=False, offer_choice=True)
         with self.assertRaises(ValueError):
             self.choose(result, "handoff")
         self.choose(result, "close")
@@ -213,7 +219,7 @@ class StageWorkflow(unittest.TestCase):
                     criteria=["满足唯一的完整行为契约"], confirmed=True)
         result = self.action("complete", phase_key="single", checks=[
             {"id": "c1", "status": "met", "evidence": "契约测试通过"}],
-            summary="已核实", safe=True, has_next=False)
+            summary="已核实", safe=True, has_next=False, offer_choice=True)
         self.assertTrue(result["eligible"])
 
     def test_amend_keeps_history_and_invalidates_old_checks(self):
@@ -488,12 +494,157 @@ class StageWorkflow(unittest.TestCase):
 
     def test_hook_compatibility_entry_accepts_real_wire_shape(self):
         event = dict(self.event, hook_event_name="PostCompact", trigger="auto")
-        result = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / "compaction_reminder.py"),
+        result = subprocess.run([sys.executable, "-B", "-X", "utf8", str(SCRIPTS / "compaction_reminder.py"),
                                  "--state-dir", str(self.states)], input=json.dumps(event),
                                 capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {})
         self.assertEqual(self.action("status")["auto_compactions"], 1)
+
+
+    def cli(self, action, *args, stdin="", fails=False):
+        env = {k: v for k, v in os.environ.items() if k not in gate.SESSION_ENV_VARS}
+        if action != "prune":
+            env["ORCA_AGENT_SESSION_ID"] = self.event["session_id"]
+        proc = subprocess.run([sys.executable, "-B", "-X", "utf8", str(SCRIPTS / "stage_gate.py"),
+                               "--state-dir", str(self.states), "--action", action, *args],
+                              input=stdin, capture_output=True, encoding="utf8", env=env)
+        self.assertEqual(proc.returncode != 0, fails, (proc.stdout, proc.stderr))
+        return json.loads(proc.stdout) if proc.stdout else None
+
+    def test_inline_and_shortcuts_preserve_omitted_values(self):
+        payload = dict(phase_key="csv", title="old", confirmed=True, criteria=["old"])
+        stage = self.cli("plan", "--json", json.dumps(payload), "--title", "中文",
+                         "--project-root", str(self.project), "--criterion", "导出",
+                         "--criterion", "读回", "--related-file", "a", "--related-file", "b",
+                         "--task", "task", "--baseline", "v1")["phase"]
+        self.assertEqual(stage["title"], "中文")
+        self.assertEqual(stage["related_files"], ["a", "b"])
+        self.assertEqual([c["text"] for c in stage["criteria"]], ["导出", "读回"])
+        self.assertEqual(self.action("status")["phase"]["key"], "csv")
+
+    def test_stdin_complete_and_direct_choice_handoff(self):
+        self.cli("plan", "--phase-key", "x", "--title", "test", "--project-root", str(self.project),
+                 "--criterion", "done", "--confirmed")
+        checks = dict(checks=[dict(id="c1", status="met", evidence="tested")], has_next=True)
+        offer = self.cli("complete", "--input-file", "-", "--summary", "done", "--safe",
+                         "--next-action", "next", "--benefit", "separate", stdin=json.dumps(checks))
+        self.cli("choose", "--offer-id", offer["offer_id"], "--choice", "both",
+                 "--human-confirmed", "--approval-note", "approved", "--review-mode", "full")
+        self.cli("review-result", "--review-mode", "stage", "--verified", "--summary", "done", fails=True)
+        self.cli("review-result", "--review-mode", "full", "--verified", "--summary", "done")
+        for status in ("saved", "created", "verified", "dispatched", "started"):
+            result = self.cli("handoff-progress", "--handoff-id", "h", "--handoff-status", status,
+                              "--evidence", "receipt", *(["--target-thread-id", "t"] if status == "created" else []))
+        self.assertEqual(result["status"], "handed_off")
+
+    def test_file_bom_and_explicit_false(self):
+        self.plan()
+        path = self.root / "input.json"
+        path.write_text(json.dumps(dict(safe=True, has_next=True, summary="ok", checks=[
+            dict(id=c, status="met", evidence="ok") for c in ("c1", "c2")])), encoding="utf-8-sig")
+        offer = self.cli("complete", "--input-file", str(path), "--has-next", "false", "--offer-choice")
+        self.assertIn("结束", offer["notice"])
+
+    def test_direct_review_options_and_invalid_inputs(self):
+        self.plan()
+        args = ("--request-id", "r", "--review-mode", "full", "--approval-note", "explicit")
+        self.cli("review-start", *args, fails=True)
+        result = self.cli("review-start", *args, "--human-confirmed", "--followup")
+        self.assertTrue(result["followup"])
+        self.assertEqual(result["mode"], "full")
+        self.cli("review-result", "--request-id", "r", "--verified", "--summary", "ok")
+        self.cli("status", "--input-file", "-", "--json", "{}", fails=True)
+        self.cli("status", "--json", "[]", fails=True)
+        self.cli("complete", "--safe", "--has-next", "false", fails=True)
+        self.assertEqual(self.action("status")["phase"]["status"], "active")
+
+    def test_first_startup_and_clear_without_turn_create_nothing(self):
+        for source in ("startup", "clear"):
+            self.assertEqual(self.hook("SessionStart", source=source, turn_id=None), {})
+        self.assertFalse(self.states.exists())
+        self.hook("SessionStart", source="startup")
+        self.assertEqual(self.action("status")["turn_id"], "turn-1")
+
+    def test_formatted_notice_and_exclusions(self):
+        msg = "阶段检查：已通过。请选择：结束／仅 Review。"
+        for prefix in ("# ", "###### ", "- ", "* ", "• ", "+ ", "1. ", "2) "):
+            line = prefix + "**阶段检查:已通过。请选择:结束/仅 Review。**"
+            self.assertTrue(gate.final_contains_notice("正文\n" + line + "\n末尾", msg))
+        self.assertTrue(gate.final_contains_notice("正文\n\n# 阶段检查：已通过。\n请选择：结束／仅 Review。", msg))
+        for content in ("  > " + msg, "正文" + msg, "~~~py\n" + msg + "\n~~~",
+                        "FENCEpython\n" + msg + "\nFENCE",
+                        "FENCE\n~~~\n" + msg + "\nFENCE", "FENCEFENCE\nFENCE\n" + msg):
+            self.assertFalse(gate.final_contains_notice(content.replace("FENCE", chr(96) * 3), msg))
+
+    def aged(self, key, days, **fields):
+        self.states.mkdir(exist_ok=True)
+        path = gate.state_path(self.states, key)
+        state = dict(schema=1, session_id=key, auto_count=0, auto_prunable=True)
+        state.update(fields)
+        path.write_text(json.dumps(state), encoding="utf8")
+        path.with_suffix(".lock").write_bytes(b"0")
+        then = time.time() - days * 86400
+        os.utime(path, (then, then))
+        return path
+
+    def test_prune_retention_dry_run_and_locks(self):
+        idle = self.aged("idle", 7)
+        closed = self.aged("closed", 31, phase_gate={"phases": {"x": {"status": "closed"}}})
+        keep = [self.aged("young", 6), self.aged("muted", 11, muted=True),
+                self.aged("count", 29, auto_count=1)]
+        for status in ("active", "awaiting_choice", "review_authorized", "handoff_in_progress", "unknown"):
+            keep.append(self.aged(status, 90, phase_gate={"phases": {
+                "active": {"status": status}, "other": {"status": "closed"}}}))
+        for index, raw in enumerate(("[]", "{", '{"phase_gate": null}')):
+            bad = self.states / f"bad{index}.json"
+            bad.write_text(raw, encoding="utf8")
+            keep.append(bad)
+        hidden = self.states / ".private.json"
+        idle.replace(hidden)
+        idle = self.aged("idle", 7)
+        before = list(self.states.iterdir())
+        self.assertEqual(self.cli("prune", "--dry-run"), dict(pruned=0, would_prune=2,
+                         kept_active=5, skipped_corrupt=3, dry_run=True))
+        self.assertCountEqual(before, self.states.iterdir())
+        self.assertEqual(self.cli("prune")["pruned"], 2)
+        self.assertTrue(all(p.exists() for p in keep + [hidden]))
+        for p in (idle, closed):
+            self.assertFalse(p.exists() or p.with_suffix(".lock").exists())
+        self.assertEqual(self.cli("prune", "--max-age-days", "15", "--idle-days", "5")["pruned"], 2)
+        self.cli("prune", "--idle-days", "-1", fails=True)
+
+    def test_busy_and_refreshed_records_survive(self):
+        path = self.aged("busy", 30)
+        with gate.locked(path.with_suffix(".lock")):
+            self.assertEqual(gate.prune_states(self.states)["pruned"], 0)
+        original = gate.locked
+        def refresh(lock, timeout):
+            path.touch()
+            return original(lock, timeout)
+        with patch.object(gate, "locked", refresh):
+            self.assertEqual(gate.prune_states(self.states)["pruned"], 0)
+        self.assertTrue(path.exists())
+
+    def test_daily_cleanup_budget_and_legacy(self):
+        old = [self.aged(str(i), 35) for i in range(53)]
+        legacy = self.aged("legacy", 45, auto_prunable=False)
+        active = self.aged("active", 45, phase_gate={"phases": {"x": {"status": "active"}}})
+        self.hook("UserPromptSubmit")
+        self.assertEqual(sum(p.exists() for p in old), 3)
+        self.hook("PostCompact", trigger="auto")
+        self.assertEqual(sum(p.exists() for p in old), 3)
+        os.utime(self.states / ".prune_stamp", (1, 1))
+        self.hook("PostCompact", trigger="auto")
+        self.assertFalse(any(p.exists() for p in old))
+        self.assertTrue(legacy.exists() and active.exists())
+        self.assertEqual(gate.prune_states(self.states)["pruned"], 1)
+        self.assertTrue(active.exists())
+
+    def test_maintenance_failure_does_not_break_hook(self):
+        with patch.object(gate, "prune_states", side_effect=OSError("busy")):
+            self.assertEqual(self.hook("UserPromptSubmit"), {})
+        self.assertEqual(self.action("status")["turn_id"], "turn-1")
 
 
 class HandoffDocument(unittest.TestCase):
@@ -517,6 +668,24 @@ class HandoffDocument(unittest.TestCase):
         path = self.root / "PROJECT_STATE.md"
         path.write_text(content, encoding="utf-8")
         return path
+
+    def test_hash_only_cli_and_api_without_git(self):
+        path = self.document()
+        self.source.write_text("changed", encoding="utf8")
+        with patch.object(checker, "git_value", side_effect=AssertionError("unexpected Git call")):
+            self.assertFalse(checker.validate(path)["warnings"])
+            expected = checker.validate(path, check_hashes=True)
+        self.assertEqual(expected["warnings"], ["file changed since handoff: 成果.txt"])
+        proc = subprocess.run([sys.executable, "-B", "-X", "utf8", str(SCRIPTS / "handoff_check.py"),
+                               str(path), "--check-hashes"], check=True, capture_output=True, encoding="utf8")
+        self.assertEqual(json.loads(proc.stdout), expected)
+
+    def test_chinese_notes_do_not_mask_secrets(self):
+        self.assertFalse(checker.credential_labels("api_key: 需在部署前配置\npassword: 已改为哈希存储"))
+        for value in ("密钥为sk-proj-1234567890abcdefghij", "测试abcdefghijkl", "说明 https://user:x@test.invalid",
+                      "中文-----BEGIN", "synthetic-only-do-not-use-987654321", "说明 password: example"):
+            self.assertIn("credential assignment", checker.credential_labels("api_key: " + value))
+        self.assertIn("token-like literal", checker.credential_labels("密钥为sk-proj-1234567890abcdefghij"))
 
     def test_valid_chinese_paths_and_short_sections(self):
         result = checker.validate(self.document())
@@ -564,7 +733,7 @@ class HandoffDocument(unittest.TestCase):
         self.assertTrue(checker.validate(path)["valid"])
 
     def test_private_key_url_password_and_bearer_detected(self):
-        for content in ["-----BEGIN PRIVATE KEY-----", "https://user:synthetic@example.invalid/path",
+        for content in ["-----BEGIN " + "PRIVATE KEY-----", "https://user:synthetic@example.invalid/path",
                         "Authorization: Bearer " + "x" * 24]:
             with self.subTest(content=content[:20]):
                 self.assertTrue(checker.credential_labels(content))

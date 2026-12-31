@@ -2,7 +2,7 @@ interface:
   display_name: "阶段领航 · Zeleader"
   icon_small: "./assets/logo.svg"
   icon_large: "./assets/logo.svg"
-  short_description: "连续完成已授权开发工作，必要时再选择后续、Review或交接"
-  default_prompt: "使用 $zeleader 连续完成当前已授权工作，必要时再选择后续、Review或交接。"
+  short_description: "按风险分级规划、实跑 Floor/Truth 定向验证并默认直接交付，支持跨宿主共享状态"
+  default_prompt: "使用 $zeleader 复用已确认范围与 Stage Brief，直推完成当前开发与定向验证，默认直接交付，仅在必要时选择后续、Review或交接。"
 policy:
   allow_implicit_invocation: true

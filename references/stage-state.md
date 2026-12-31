@@ -1,41 +1,73 @@
-# 阶段状态接口
+# 阶段状态接口（双层账本与验证回执）
 
-仅在登记阶段、阶段末状态核对、记录明确选择或排查 Hook 时读取。常规回合不用运行 status。语义判断由 Agent 做，脚本验证状态转换与去重，不能证明验收证据或批准理由真实。
+仅在登记阶段、记录关键恢复点、执行验证回执、阶段末核对、跨宿主交接或排查 Hook 时读取。常规回合不用运行 `status`。语义判断由 Agent 完成；脚本守卫状态不变量、乐观锁、修改权、回执新鲜度与去重，不能独立证明宿主外的隐蔽修改或人工批准本身为真。
 
-## 调用
+## 一、双层状态存储与多宿主默认路径
 
-Windows 运行 Python 及 scripts/stage_gate.py，参数：
---state-dir '<CODEX_HOME>/state/zeleader' --action status
+`scripts/stage_gate.py` 为多宿主统一单源脚本（Python 3.10+ 标准库），维护两层状态：
 
-使用本机 Python 3.10+（以 <PYTHON_EXE> 表示），技能目录以 <SKILL_DIRECTORY> 表示；<CODEX_HOME> 取实际配置，未设置时默认 ~/.codex。PowerShell 对带空格的 Python 路径使用调用符 &。按实际安装位置替换占位符；脚本仅用标准库。session_id 优先取宿主 CODEX_THREAD_ID，也可显式 --session-id；turn_id 使用 Hook 已登记的真实值，或传宿主真实 --turn-id。缺少当前 turn 时不能编造编号，最终展示核验保持未知。
+1. **宿主会话级账本（Session Ledger）**：保存 `session_id`、`turn_id`、`auto_count`、通知去重、`muted` 本会话偏好及当前会话阶段镜像。
+   - 目录优先级：`--state-dir` > `ZELEADER_HOME` > 旧变量 `STAGE_PILOT_HOME` > 按安装路径 `<HOST_ROOT>/skills/<name>/scripts/stage_gate.py` 自动推导 `<HOST_ROOT>/state/zeleader` > 回退 `~/.codex/state/zeleader`。
+2. **项目级共享账本（Project Ledger，`scripts/project_state.py`）**：保存 `project_root`、`state_version`、`plan_revision`、`plan_hash`、Stage Brief、步骤、Checkpoints、验证回执与 `ownership`（当前修改权归属），实现跨 Codex / Antigravity / Claude 共享与并发冲突保护，且存放在项目仓库之外，不污染 Git。
+   - 目录优先级：`--project-state-dir` > `ZELEADER_PROJECT_STATE_DIR` > 标准宿主默认状态目录时共用 `~/.zeleader/projects` > 自定义/测试 `--state-dir` 时隔离至 `<state_dir>/_projects`。
 
-变更参数通过 UTF-8 JSON 文件传 --input-file '<临时请求文件>'。使用正常文件工具生成，避免拼接 JSON 到 shell；不写聊天原文或凭据。
+| 宿主 | 技能目录 | 宿主会话状态目录 | 跨宿主项目共享状态目录 |
+| --- | --- | --- | --- |
+| Codex | `~/.codex/skills/zeleader` | `~/.codex/state/zeleader` | `~/.zeleader/projects` |
+| Antigravity | `~/.gemini/config/skills/zeleader` | `~/.gemini/config/state/zeleader` | `~/.zeleader/projects` |
+| Claude | `~/.claude/skills/zeleader` | `~/.claude/state/zeleader` | `~/.zeleader/projects` |
+
+`session_id` 解析顺序：显式 `--session-id` > `ZELEADER_SESSION_ID` > `CODEX_THREAD_ID` > `ORCA_AGENT_SESSION_ID` > `CLAUDE_SESSION_ID` > `ANTIGRAVITY_CONVERSATION_ID`。
+
+## 二、低摩擦传参方式
+
+支持三种输入方式，并可与高频直传 CLI 参数组合（显式参数覆盖 JSON 同名字段；`--input-file` 与 `--json` 互斥）：
+
+1. **快捷直传参数**：`--phase-key`、`--title`、`--project-root`、`--decision-level`（`L-1`/`L0`/`L1`/`L2`）、`--criterion`、`--non-goal`、`--contract`、`--verify-cmd`、`--plan-ref`、`--step`、`--related-file`、`--confirmed`、`--human-confirmed`、`--approval-note`、`--expected-revision`、`--expected-state-version`、`--completed-step`、`--current-step`、`--next-step`、`--remaining-risk`、`--edited`、`--layer`（`floor`/`truth`）、`--scope`、`--source`、`--kind`、`--result`、`--receipt-id`、`--timeout`、`--offer-id`、`--choice`、`--review-mode`/`--mode`、`--request-id`、`--followup`、`--summary`、`--safe`、`--verified`、`--has-next true|false`、`--no-offer` / `--offer-choice`、`--require-receipts`、`--next-action`、`--benefit`、`--handoff-id`、`--handoff-status`、`--target-thread-id`、`--evidence`、`--max-age-days`、`--idle-days`、`--dry-run`；`verify` 实跑命令在末尾以 `-- <cmd> <args...>` 传入。
+2. **内联 JSON 或 stdin**：`--json '{...}'` 或 `--input-file -`（仅非 `hook` 动作）。
+3. **JSON 文件（向后兼容）**：`--input-file '<路径>'`（UTF-8）。
+
+```sh
+# 1. 登记 Stage Brief（含不做项、步骤、验收命令）
+python -B -X utf8 scripts/stage_gate.py --action plan --phase-key orders-csv --title "导出订单" --project-root "/abs/project" --decision-level L0 --criterion "仅导出已付款订单" --non-goal "不改数据库表结构" --step "实现导出函数" --step "补充单测" --confirmed
+
+# 2. 实跑定向验证并生成绑定 scope 快照的可信回执
+python -B -X utf8 scripts/stage_gate.py --action verify --phase-key orders-csv --layer floor --scope scripts --scope tests -- python -B -X utf8 -m unittest discover -s tests
+
+# 3. 关键节点批量记录 Checkpoint
+python -B -X utf8 scripts/stage_gate.py --action checkpoint --phase-key orders-csv --completed-step s1 --completed-step s2 --summary "核心模块与单测落地"
+
+# 4. 跨宿主/跨会话查询项目共享进度或显式接管修改权
+python -B -X utf8 scripts/stage_gate.py --action project-status --project-root "/abs/project"
+python -B -X utf8 scripts/stage_gate.py --action claim --project-root "/abs/project" --phase-key orders-csv --human-confirmed --approval-note "切换至当前会话继续"
+```
+
+## 三、动作契约总表
 
 | action | 请求字段与行为 |
 | --- | --- |
-| status | 无请求；只读本会话简短状态、压缩数和当前阶段。--full 仅排错时返回原状态，不写锁或迁移文件。 |
-| plan | phase_key,title,project_root,criteria,confirmed:true；criteria 为1–5条完整标准，不凑数，project_root 为已核实的绝对目录。可加 task,baseline,related_files（最多12个）。同阶段同标准幂等；不能覆盖旧未收拢阶段。 |
-| amend | phase_key,criteria,human_confirmed:true,approval_note；仅 active/awaiting_choice 的明确范围修订。保留原阶段编号和历史快照，revision 递增，新标准 id 使用 r2-c1 等；旧 checks 与 offer 失效，不继承旧验收通过。同标准重复请求幂等；同一阶段已有主动提示时不再发第二次。 |
-| cancel | phase_key,human_confirmed:true,approval_note；如实取消未收拢阶段，不记成完成。取消待选或未派发 Review/交接授权后旧选择不可用；交接 dispatched 后拒绝，必须先核实修改权。取消账本不自动中断任何后台任务。 |
-| complete | phase_key,checks:[{id:"c1",status:"met",evidence:"实际证据位置与结论"}],summary,safe:true,has_next,next_action,benefit。仅在当前用户请求结束时调用，阶段内部仍有已授权工作时保持 active 并继续。未满足用 not_met，未验证用 unverified。全部满足且安全后才评估后续。has_next 表示当前请求之后的新候选工作，不是当前请求内部的继续授权；无后续或无具体切换收益时不提供交接选项。 |
-| choose | phase_key,offer_id,choice,human_confirmed:true,approval_note；choice 为 continue/review/handoff/both/close。Review 可带 review_mode:stage/full，省略为 stage；full 只记录用户明确的全量要求。只记录当前明确选择，不能预登记；普通“继续”不自动算选择。 |
-| review-start | phase_key,request_id,human_confirmed:true,approval_note；仅已存在且匹配的当前阶段，用于直接要求 Review、明确改变审查范围或修复复核。mode 为 stage/full，普通初评缺省 stage；followup:true 时未给 mode 则沿用旧范围。request_id 为本次授权的稳定标识，不是伪造的 turn_id；同请求幂等，同编号不得换范围或目的。不能为登记而制造阶段。 |
-| review-result | phase_key,summary,verified:true，可带 mode；经 review-start 发起时必须回传同 request_id，经 choose 发起时不带 request_id。须匹配已授权 stage/full，旧请求默认 stage。summary 保留实际修复、定向复核结论、剩余风险及证据位置；verified 仅表示流程确实执行，不表示所有问题修好。完成后不自动重新全量审查。 |
-| handoff-progress | phase_key,handoff_id,target_thread_id,status,evidence；仅已授权交接可登记。status 为 saved/created/verified/dispatched/started/blocked。目标编号只用实际回执，同次交接不更换编号或重复创建，started 必须有首个实际动作证据。 |
-| mute/resume | human_confirmed:true,approval_note；仅用户明确关闭／恢复提醒时使用，按当前 session 保存，不改压缩数。mute 把 awaiting_choice 记为 dismissed，旧选项不再授权动作；active 不记为完成。resume 不恢复旧提示。项目级静默需由已有项目载体在接续时继承，不宣称脚本会跨聊天自动继承。 |
+| `status` | 只读本会话简短状态、压缩数和当前阶段。`--full` 返回原状态，不写锁或迁移文件。 |
+| `project-status` | 无需 `--session-id`；传 `project_root`，只读项目级共享账本的 `state_version`、`plan_revision`、步骤、验证摘要与 `ownership`。 |
+| `plan` | `phase_key,title,project_root,criteria,confirmed:true`；可选 `decision_level,non_goals,contracts,verify_cmds,plan_ref,steps,task,baseline,related_files`。计算 `plan_hash` 并同步项目级账本。若上阶段为 `awaiting_choice`，自动将其收拢为 `superseded`（记录 `superseded_by`）；若上阶段仍为 `active`/`review_*`/`handoff_*` 或由另一会话持有修改权，则拒绝覆盖。 |
+| `amend` | `phase_key,human_confirmed:true,approval_note` + 新 `criteria`（及/或 `non_goals`/`contracts`/`verify_cmds`/`steps`/`plan_ref`），支持 `expected_revision` / `expected_state_version` 乐观锁。递增 `revision`/`plan_revision`、重算 `plan_hash`、归档快照并使旧验收与旧回执失效。 |
+| `checkpoint` | 仅 `active` 可用；支持 CAS 乐观锁与修改权检查。支持批量 `completed_steps`、`step_updates`（7 种状态；`skipped` 须附合法 `skip_reason` 与 `note`；同一 `error_signature` 无新输入连续失败自动标为 `blocked` 并返回 `stop_recommended: true`）、`current_step`、`next_step`、`remaining_risks`、`edited: true`（递增 `edit_revision`）。不触发弹窗。 |
+| `verify` | 两阶段无长锁执行：先在短锁内校验所有权、状态、CAS 与 `receipt_id` 唯一性，释放锁后执行命令（`shell=False`、防吞错/零测试发现假绿灯、流式 SHA-256 快照与敏感凭据脱敏），完成后复核版本落盘；支持 `--verification-id` 稳定标识与 `--strict-exit`（失败返回码 `2`）。 |
+| `claim` | 跨会话/跨宿主接管项目修改权：传 `project_root`（可选 `phase_key`、`expected_revision`、`expected_state_version`）。凭 `handoff_id` 接管时须已到达 `dispatched`（`rank >= 3`）、匹配目标会话且一次性消费（同会话幂等、他会话拒绝）；人工授权接管可自动复位 `handoff_*` 为 `active`；禁止认领 `cancelled`/`superseded`。 |
+| `complete` | 仅 `active` 可用；校验 CAS、项目账本权威版本（防终态复活与版本回退）与必需步骤。`checks` 引用 `receipt_id` 时强校验 `layer`/`kind` 匹配、`plan_revision`（含 `not_applicable`，且 `not_applicable` 不可支撑 `met`）、非空完整 `scope` 快照、以及同 `verification_id` 不存在更新的失败回执；当前 `plan_revision` 存在未解决失败回执时一律 Fail-Closed（`verification_failed`）；`require_receipts=true` 要求 `command` 项绑定新鲜有范围回执。`has_next=false` 且未传 `--offer-choice` 时默认静默 Settle（`closed`）。 |
+| `project-prune` | 无需 `--session-id`；支持 `--max-age-days`（默认 60）与 `--dry-run`，显式清理全部阶段均已终结的陈旧项目级账本。 |
+| `choose` | `phase_key,offer_id,choice,human_confirmed:true,approval_note`；`choice` 为 `continue`/`review`/`handoff`/`both`/`close`。 |
+| `review-start` | 已存在匹配阶段时记录直接 Review、范围切换或修复复核（`request_id`、`mode: stage|full`、`followup`）。 |
+| `review-result` | 写回 Review 结果（`verified:true`、`summary`、`mode`、匹配 `request_id`）。 |
+| `handoff-progress` | 按序记录 `saved`/`created`/`verified`/`dispatched`/`started`/`blocked`；`dispatched` 后锁死源端 `amend`/`cancel`。 |
+| `cancel` | 如实取消未派发阶段（`cancelled`），同步项目级账本，不伪造完成。 |
+| `mute` / `resume` | 按本会话关闭/恢复提醒；`mute` 将 `awaiting_choice` 收拢为 `dismissed`。 |
+| `prune` | 无需 `--session-id`；支持 `--max-age-days`（30）、`--idle-days`（7）、`--dry-run`，仅清理过期且无活跃阶段的陈旧会话文件，不删活跃或损坏文件。 |
 
-plan 返回标准的稳定 id。complete 返回 eligible/offer_id/notice；只有 eligible 为 true 且确实需要新的用户决定时才展示实际 notice，作为最终正文的独立段落（无须首段）。Stop 排除代码块和引用后核对提示是否出现；匹配成功记录已展示，匹配失败记录展示未确认，均不阻断结束或追加模型回合。提问工具可用于用户选择，但不替代最终阶段状态说明。
+## 四、并发冲突与错误返回约定
 
-amend 后必须按新 criteria id 提交新证据。若本阶段已发出过主动选择，后续 complete 仍可记录真实完成但 eligible=false、why=already_offered，不重复提示；用户显式 Review／保存请求仍按其范围直接执行，不制造 offer。cancelled/dismissed 是已收拢状态，不代表验收成功、同意继续或授权 Review。新聊天接续时采用已核实阶段事实，不复制旧 offer 当作新授权。
+当乐观锁（`expected_revision` / `expected_state_version`）或跨 Agent `ownership` 校验失败时，CLI 返回退出码 `1` 与 `{"error": "...", "code": "conflict"}`，且**会话账本与项目账本均不写入**（双侧原子回滚，保留既有成果）。调用方应先 `project-status` 读取最新差异，再决定仅重做受影响部分或走 `claim` 接管。
 
-直接 Review 或已做过 Review 后再复核，优先通过 review-start 记录当前明确授权，不重复 choose 旧 offer。旧结果保留在 review_history，当前结果带 mode、request_id、followup；followup 是定向复核标记，不是第三种审查范围。active 中途审查结束后回到 active，不能替代验收；待选阶段直接要求 Review 后收拢待选状态，不补问。已有“先 Review 后交接”意图保留，结果仍转入 handoff_authorized；已进入交接执行或取消的阶段不直接重新取得修改权。无匹配阶段时只在已有载体／回复记录，不调用这些动作制造阶段。
+## 五、Hook、清理与历史兼容
 
-amend 同时使当前 Review 结果和请求失效，旧内容仍保存在修订快照；不能把旧范围审查当作新范围通过。旧 request_id 也不能写入后续通过 choose 发起的 Review。
-
-## Hook 和迁移
-
-SessionStart/UserPromptSubmit 仅登记真实回合；普通回合无附加输出。恢复、压缩后只输出一次短阶段状态。PostCompact(auto) 加一，手动事件不计，已识别子 Agent 跳过，不读会话正文。Stop 只做提示可见性的非阻断式记录，不扫描自然语言猜阶段、不从用户 prompt 自动批准动作。
-
-状态按 session_id 的 SHA-256 文件名分隔，保留旧 auto_count 与历史字段，新增 phase_gate 命名空间。status 的兼容扩展只在内存中进行；下次合法写入才保存。未知旧数据不重置。脚本错误保留原文件，Hook 返回简短系统消息，不阻断业务。每会话保留最近最多20个已结束阶段；当前和未结束阶段不裁掉。
-
-配置模板位于 [codex-hooks.example.json](../hooks/codex-hooks.example.json)，使用原有兼容入口。脚本模拟不等于真实宿主事件验证。新机器或改 Hook 定义时，按 [官方信任流程](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks) 审阅；不改信任数据库，不绕过信任。
+- 兼容入口 [scripts/compaction_reminder.py](../scripts/compaction_reminder.py) 与现有 `hooks.json` 保持 100% 向后兼容；`SessionStart`/`UserPromptSubmit`/`PostCompact(auto)`/`Stop` 行为不变，v1.5 历史 `schema: 1` 会话账本无损读取。
+- `Stop` 仅做非阻断式可见性记账；Hook 写入后每 24 小时最多惰性清理 50 个过期新闲置会话，升级前的历史账本保留至显式 `--action prune`。配置模板见 [codex-hooks.example.json](../hooks/codex-hooks.example.json)。

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="zl-mark-title">
+  <title id="zl-mark-title">Zeleader · 阶段领航</title>
+  <!-- Hard ink offset shadow (personal-frontend pop-zine chamfered frame) -->
+  <polygon points="16,10 88,10 88,78 76,90 10,90 10,16" fill="#1B2230" transform="translate(3,3)"/>
+  <!-- Main chamfered panel -->
+  <polygon points="16,8 86,8 86,76 74,88 8,88 8,16" fill="#FFFFFF" stroke="#1B2230" stroke-width="3.5" stroke-linejoin="miter"/>
+  <!-- Top cobalt header strip -->
+  <polygon points="16,8 86,8 86,27 8,27 8,16" fill="#2563EB" stroke="#1B2230" stroke-width="3" stroke-linejoin="miter"/>
+  <!-- Parallelogram status notches -->
+  <polygon points="18,14 30,14 27,21 15,21" fill="#FFFFFF"/>
+  <polygon points="35,14 47,14 44,21 32,21" fill="#0F766E"/>
+  <polygon points="70,14 79,14 76,21 67,21" fill="#DBEAFE"/>
+  <!-- Inner halftone-framed monogram badge -->
+  <polygon points="18,36 78,36 78,70 68,80 18,80" fill="#EEF1F5" stroke="#1B2230" stroke-width="2.5"/>
+  <!-- Diagonal teal accent bar -->
+  <polygon points="18,36 27,36 27,80 18,80" fill="#0F766E"/>
+  <!-- Crisp ZL glyph -->
+  <text x="52" y="67" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="900" letter-spacing="1" fill="#141923">ZL</text>
+</svg>

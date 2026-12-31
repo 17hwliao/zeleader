@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run unit tests
+        run: python -B -X utf8 -m unittest discover -s tests -v
+
+      - name: Verify RELEASE.json manifest integrity
+        run: python -B -X utf8 scripts/sync_hosts.py --verify
+
+      - name: Run secret-leak scan
+        run: >
+          python -B -X utf8 tools/release_guard.py
+          --root . --name zeleader --version v1.6.1
+          --include SKILL.md README.md AUTHOR.md RELEASE.json agents assets docs hooks references scripts tests
+          --scan-only
