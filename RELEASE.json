@@ -45,7 +45,7 @@
     "scripts/project_state.py": "0e8e22b217a10f9599667f2d53c1ae62c87dc44742fd2262514df67808626005",
     "scripts/stage_gate.py": "c95eb845f81a00e41814d61e5c451d1aadd8c88eb1365e3c920464ae5f76a23c",
     "scripts/sync_hosts.py": "a6e41729f5a4ae184f02a2a22318b856ff5e7934dd23f6c51bcb0d2cb0b1d328",
-    "scripts/verification.py": "277d98e5b1ebee4788e75082f79af06fbad1a855a7704f0325f7568877a903af",
+    "scripts/verification.py": "96ade309177719bdc924f7b76e6de0be85c056d7fcd164203cbf65324d85036a",
     "tests/test_state_defaults.py": "fbd7c0936f1ed96320994d81ad5fb154a2c96a8c5d3ba90a9a67e1679158aa00",
     "tests/test_sync_hosts.py": "37d2d280272996af06f902000dbdb2957260debf0dac7378ea988d70c3522807",
     "tests/test_v161_hardening.py": "493cacb757a41c740f798191e073a0856645e0eccc84bcf04bfbbd98ea6860f4",

@@ -278,7 +278,7 @@ def run_verification_command(
         exit_code = proc.returncode
         output_summary = _summarize_output(proc.stdout, proc.stderr)
         result = "passed" if proc.returncode == 0 else "failed"
-        if result == "passed" and _is_unittest_command(argv) and ZERO_TESTS_PATTERN.search(proc.stdout + "\n" + proc.stderr):
+        if _is_unittest_command(argv) and ZERO_TESTS_PATTERN.search(proc.stdout + "\n" + proc.stderr):
             result = "failed"
             output_summary = _summarize_output(output_summary, "[zero tests discovered]")
     except subprocess.TimeoutExpired as exc:
